@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mission OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0c10; --panel: #0f1117; --border: #1e2535;
+    --accent: #00f0ff; --accent2: #ff003c; --gold: #ffd000;
+    --green: #00ff88; --dim: #3a4a5c; --text: #c8d8e8; --text-dim: #4a6070;
+  }
+  body { background:var(--bg); width:100vw; height:100vh; overflow:hidden; font-family:'Share Tech Mono',monospace; color:var(--text); }
+  body::before { content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:linear-gradient(rgba(0,240,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,240,255,0.03) 1px,transparent 1px);
+    background-size:40px 40px; }
+  body::after { content:''; position:fixed; left:0; right:0; height:2px; background:rgba(0,240,255,0.06); animation:scan 8s linear infinite; pointer-events:none; z-index:1; }
+
+  @keyframes scan { 0%{top:-2%} 100%{top:102%} }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(0,240,255,0.4)} 50%{box-shadow:0 0 0 7px rgba(0,240,255,0)} }
+  @keyframes xpPop { 0%{opacity:1;transform:translate(-50%,-50%) scale(1)} 100%{opacity:0;transform:translate(-50%,-120px) scale(1.4)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-4px)} 60%{transform:translateX(4px)} }
+
+  #topbar { position:fixed; top:0; left:0; right:0; height:54px; background:linear-gradient(180deg,#070910,rgba(7,9,16,0.96)); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:14px; padding:0 18px; z-index:5000; backdrop-filter:blur(10px); }
+  #logo { font-family:'Orbitron',monospace; font-size:17px; font-weight:900; color:var(--accent); letter-spacing:3px; text-shadow:0 0 10px var(--accent); white-space:nowrap; }
+  .divider { width:1px; height:28px; background:var(--border); flex-shrink:0; }
+  #new-mission-area { display:flex; gap:6px; flex:1; max-width:400px; }
+  #new-title { flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:4px; color:var(--text); font-family:'Share Tech Mono',monospace; font-size:13px; padding:6px 10px; outline:none; transition:border-color 0.2s; }
+  #new-title:focus { border-color:var(--accent); }
+  .btn { border:none; border-radius:4px; cursor:pointer; font-family:'Share Tech Mono',monospace; font-size:12px; font-weight:700; letter-spacing:1px; padding:6px 14px; transition:all 0.15s; white-space:nowrap; }
+  .btn-cyan { background:rgba(0,240,255,0.1); border:1px solid var(--accent); color:var(--accent); }
+  .btn-cyan:hover { background:rgba(0,240,255,0.2); }
+  .btn-gold { background:rgba(255,208,0,0.1); border:1px solid var(--gold); color:var(--gold); }
+  .btn-gold:hover { background:rgba(255,208,0,0.2); }
+  .btn-dim { background:var(--border); border:1px solid var(--dim); color:var(--text-dim); padding:8px 16px; }
+  #stats-area { margin-left:auto; display:flex; align-items:center; gap:14px; }
+  #stats { display:flex; gap:14px; font-size:12px; }
+  #stat-active { color:var(--accent); }
+  #stat-done { color:var(--green); }
+  #sync-status { font-size:11px; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  .sync-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; transition:background 0.3s; }
+  .sync-dot.connected { background:var(--green); box-shadow:0 0 5px var(--green); }
+  .sync-dot.offline { background:var(--accent2); }
+  #rank-area { display:flex; flex-direction:column; align-items:flex-end; }
+  #rank-label { font-size:11px; color:var(--gold); letter-spacing:1px; }
+  #xp-bar-wrap { width:120px; height:4px; background:var(--border); border-radius:2px; overflow:hidden; margin-top:3px; }
+  #xp-bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--gold),#ff8800); box-shadow:0 0 5px var(--gold); transition:width 0.5s ease; }
+
+  #desktop { position:fixed; inset:54px 0 0 0; overflow:hidden; }
+  #empty-hint { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; z-index:0; font-family:'Orbitron',monospace; }
+  #empty-hint .big { font-size:52px; opacity:0.05; color:var(--accent); letter-spacing:8px; font-weight:900; }
+  #empty-hint .small { font-size:13px; color:var(--text-dim); margin-top:10px; letter-spacing:2px; }
+
+  .mission-win { position:absolute; width:370px; animation:fadeIn 0.25s ease; z-index:10; }
+  .win-titlebar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:6px 6px 0 0; cursor:grab; user-select:none; }
+  .win-titlebar:active { cursor:grabbing; }
+  .win-title-text { flex:1; font-size:12px; font-weight:700; letter-spacing:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .win-status { font-size:11px; margin-right:4px; white-space:nowrap; }
+  .win-icon-btn { background:rgba(42,58,74,0.8); border:none; border-radius:3px; color:var(--text); cursor:pointer; font-size:13px; padding:1px 6px; font-family:inherit; font-weight:700; line-height:1.5; flex-shrink:0; }
+  .win-icon-btn.close { background:rgba(58,10,16,0.9); color:var(--accent2); }
+  .win-body { background:var(--panel); border-radius:0 0 6px 6px; border-top:none; padding:12px 14px 14px; }
+  .prog-wrap { height:4px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:10px; }
+  .prog-fill { height:100%; border-radius:2px; transition:width 0.4s ease; }
+  .subtask-list { display:flex; flex-direction:column; gap:5px; max-height:240px; overflow-y:auto; margin-bottom:10px; }
+  .subtask-list::-webkit-scrollbar { width:4px; }
+  .subtask-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+  .subtask-item { display:flex; align-items:flex-start; gap:8px; padding:7px 8px; border-radius:4px; border:1px solid var(--border); background:rgba(255,255,255,0.02); transition:all 0.2s; }
+  .subtask-item.done { background:rgba(0,255,136,0.05); border-color:rgba(0,255,136,0.2); }
+  .subtask-check { width:18px; height:18px; border-radius:3px; flex-shrink:0; margin-top:1px; background:transparent; border:1.5px solid var(--dim); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#000; transition:all 0.15s; }
+  .subtask-check.checked { background:var(--green); border-color:var(--green); }
+  .subtask-text { flex:1; font-size:13px; color:var(--text); line-height:1.4; }
+  .subtask-text.done { color:var(--text-dim); text-decoration:line-through; }
+  .subtask-num { color:var(--text-dim); font-size:10px; white-space:nowrap; margin-top:2px; }
+  .subtask-del { background:transparent; border:none; color:var(--text-dim); cursor:pointer; font-size:14px; padding:0 2px; line-height:1; }
+  .subtask-del:hover { color:var(--accent2); }
+  .empty-subtasks { color:var(--text-dim); font-size:12px; text-align:center; padding:14px 0; }
+  .add-row { display:flex; gap:6px; }
+  .subtask-input { flex:1; background:rgba(0,240,255,0.04); border:1px solid var(--border); border-radius:4px; color:var(--text); font-family:'Share Tech Mono',monospace; font-size:12px; padding:6px 9px; outline:none; }
+  .subtask-input:focus { border-color:rgba(0,240,255,0.4); }
+  .complete-btn { margin-top:10px; width:100%; padding:9px; background:linear-gradient(90deg,rgba(0,255,136,0.15),rgba(0,240,255,0.1)); border:1px solid var(--green); border-radius:4px; color:var(--green); font-family:'Share Tech Mono',monospace; font-size:13px; font-weight:700; cursor:pointer; letter-spacing:2px; text-shadow:0 0 8px var(--green); animation:pulse 1.5s infinite; }
+
+  #ai-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:10000; display:none; align-items:center; justify-content:center; }
+  #ai-overlay.open { display:flex; }
+  #ai-modal { width:460px; background:var(--panel); border:1px solid var(--accent); border-radius:8px; padding:24px; animation:fadeIn 0.2s ease; box-shadow:0 0 30px rgba(0,240,255,0.2); }
+  #ai-modal h3 { color:var(--accent); font-size:14px; letter-spacing:2px; margin-bottom:4px; }
+  #ai-modal p { color:var(--text-dim); font-size:12px; margin-bottom:14px; }
+  #ai-textarea { width:100%; background:rgba(0,240,255,0.04); border:1px solid var(--border); border-radius:4px; color:var(--text); font-family:'Share Tech Mono',monospace; font-size:13px; padding:9px 11px; resize:none; outline:none; }
+  #ai-error { color:var(--accent2); font-size:12px; margin:8px 0; min-height:18px; }
+  .modal-row { display:flex; gap:8px; margin-top:12px; justify-content:flex-end; }
+  .xp-pop { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); color:var(--gold); font-family:'Share Tech Mono',monospace; font-size:26px; font-weight:700; pointer-events:none; animation:xpPop 0.95s ease-out forwards; z-index:9999; text-shadow:0 0 14px var(--gold); white-space:nowrap; }
+
+  @media (max-width:600px) {
+    #topbar { flex-wrap:wrap; height:auto; padding:8px 12px; gap:8px; }
+    #logo { font-size:14px; }
+    #new-mission-area { max-width:100%; width:100%; order:3; }
+    #stats-area { margin-left:0; flex-wrap:wrap; gap:8px; }
+    #desktop { inset:110px 0 0 0; }
+    .mission-win { width:calc(100vw - 16px) !important; left:8px !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="logo">MISSION OS</div>
+  <div class="divider"></div>
+  <div id="new-mission-area">
+    <input id="new-title" type="text" placeholder="Nueva misión..." />
+    <button class="btn btn-cyan" id="btn-crear">+ CREAR</button>
+    <button class="btn btn-gold" id="btn-ia">★ IA</button>
+  </div>
+  <div id="stats-area">
+    <div id="stats">
+      <span id="stat-active">⬡ 0 activas</span>
+      <span id="stat-done">✓ 0 completas</span>
+    </div>
+    <div class="divider"></div>
+    <div id="sync-status">
+      <div class="sync-dot offline" id="sync-dot"></div>
+      <span id="sync-label" style="color:var(--text-dim)">conectando...</span>
+    </div>
+    <div class="divider"></div>
+    <div id="rank-area">
+      <div id="rank-label">Recluta · 0 XP</div>
+      <div id="xp-bar-wrap"><div id="xp-bar-fill" style="width:0%"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="desktop">
+  <div id="empty-hint">
+    <div class="big">MISSION OS</div>
+    <div class="small">crea tu primera misión para comenzar</div>
+  </div>
+</div>
+
+<div id="ai-overlay">
+  <div id="ai-modal">
+    <h3>◈ IA TÁCTICA</h3>
+    <p>Describe la misión y la IA la desglosa automáticamente en objetivos</p>
+    <textarea id="ai-textarea" rows="4" placeholder="Ej: Lanzar un producto de software al mercado..."></textarea>
+    <div id="ai-error"></div>
+    <div class="modal-row">
+      <button class="btn btn-dim" id="btn-cancel-ai">CANCELAR</button>
+      <button class="btn btn-gold" id="ai-deploy-btn">★ DESPLEGAR (Ctrl+↵)</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── Firebase config ────────────────────────────────────────
+const app = initializeApp({
+  apiKey: "AIzaSyDwLo4nW0CgRNmlXfrmD0t1_H9AKfv7PsA",
+  authDomain: "mission-os-474e6.firebaseapp.com",
+  databaseURL: "https://mission-os-474e6-default-rtdb.firebaseio.com",
+  projectId: "mission-os-474e6",
+  storageBucket: "mission-os-474e6.firebasestorage.app",
+  messagingSenderId: "168092022429",
+  appId: "1:168092022429:web:6f91de3795c8a0fff30674"
+});
+const db = getDatabase(app);
+
+// ── State ──────────────────────────────────────────────────
+const RANKS = ["Recluta","Soldado","Cabo","Sargento","Teniente","Capitán","Comandante","General"];
+const XP_PER_SUB = 40, XP_PER_MISSION = 150, XP_PER_RANK = 200;
+let missions = [], totalXP = 0, topZ = 10;
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+// ── Sync status ────────────────────────────────────────────
+onValue(ref(db, '.info/connected'), snap => {
+  const on = snap.val();
+  document.getElementById('sync-dot').className = 'sync-dot ' + (on ? 'connected' : 'offline');
+  const lbl = document.getElementById('sync-label');
+  lbl.textContent = on ? 'sincronizado' : 'sin conexión';
+  lbl.style.color = on ? 'var(--green)' : 'var(--text-dim)';
+});
+
+// ── Listen all missions from DB ────────────────────────────
+onValue(ref(db, 'missions'), snap => {
+  const data = snap.val() || {};
+  const dbIds = Object.keys(data);
+
+  // Add / update
+  dbIds.forEach(id => {
+    const dbM = data[id];
+    const local = missions.find(m => m.id === id);
+    if (!local) {
+      dbM.x = 80 + Math.random() * 200;
+      dbM.y = 40 + Math.random() * 100;
+      dbM.minimized = false;
+      missions.push(dbM);
+    } else {
+      const { x, y, minimized } = local;
+      Object.assign(local, dbM, { x, y, minimized });
+    }
+  });
+  // Remove deleted
+  missions = missions.filter(m => dbIds.includes(m.id));
+  missions.forEach(m => renderMission(m));
+  updateStats();
+});
+
+// Listen XP
+onValue(ref(db, 'xp'), snap => {
+  const v = snap.val();
+  if (v !== null) { totalXP = v; updateRankUI(); }
+});
+
+// ── DB helpers ─────────────────────────────────────────────
+function dbSave(m) {
+  const { x, y, minimized, ...data } = m;
+  set(ref(db, `missions/${m.id}`), data);
+}
+function dbRemove(id) { remove(ref(db, `missions/${id}`)); }
+function dbSaveXP(xp) { set(ref(db, 'xp'), xp); }
+
+// ── XP / Rank ──────────────────────────────────────────────
+function addXP(amount, label) {
+  totalXP += amount; dbSaveXP(totalXP); updateRankUI();
+  const el = document.createElement('div');
+  el.className = 'xp-pop'; el.textContent = label || `+${amount} XP`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+function updateRankUI() {
+  const idx = Math.min(Math.floor(totalXP / XP_PER_RANK), RANKS.length - 1);
+  document.getElementById('rank-label').textContent = `${RANKS[idx]} · ${totalXP} XP`;
+  document.getElementById('xp-bar-fill').style.width = ((totalXP % XP_PER_RANK) / XP_PER_RANK * 100) + '%';
+}
+
+function updateStats() {
+  document.getElementById('stat-active').textContent = `⬡ ${missions.filter(m=>!m.completedAt).length} activas`;
+  document.getElementById('stat-done').textContent   = `✓ ${missions.filter(m=>m.completedAt).length} completas`;
+  document.getElementById('empty-hint').style.display = missions.length ? 'none' : 'flex';
+}
+
+// ── Create ─────────────────────────────────────────────────
+function createMission(title, subtaskTexts = []) {
+  const m = {
+    id: uid(), title,
+    subtasks: subtaskTexts.map(t => ({ id: uid(), text: t, done: false })),
+    completedAt: null,
+    x: 80 + Math.random() * 150,
+    y: 40 + Math.random() * 80,
+    minimized: false,
+  };
+  missions.push(m);
+  dbSave(m);
+  renderMission(m);
+  updateStats();
+}
+
+// ── Render ─────────────────────────────────────────────────
+function renderMission(m) {
+  const old = document.getElementById('win-' + m.id);
+  if (old) { m.x = parseInt(old.style.left)||m.x; m.y = parseInt(old.style.top)||m.y; old.remove(); }
+
+  const allDone  = m.subtasks.length > 0 && m.subtasks.every(s => s.done);
+  const pct      = m.subtasks.length === 0 ? 0 : Math.round(m.subtasks.filter(s=>s.done).length / m.subtasks.length * 100);
+  const done     = !!m.completedAt;
+  const sc       = done ? 'var(--green)' : allDone ? 'var(--gold)' : 'var(--accent)';
+  const sl       = done ? '✓ COMPLETADA' : allDone ? '★ LISTA' : `${pct}%`;
+
+  const win = document.createElement('div');
+  win.className = 'mission-win';
+  win.id = 'win-' + m.id;
+  win.style.cssText = `left:${m.x}px;top:${m.y}px;z-index:${++topZ}`;
+
+  const tb = document.createElement('div');
+  tb.className = 'win-titlebar';
+  tb.style.cssText = `background:${done?'linear-gradient(90deg,#001a0e,#002a15)':'linear-gradient(90deg,#0a1020,#0f1830)'};border:1px solid ${sc};`;
+  tb.innerHTML = `
+    <span class="win-title-text" style="color:${sc}">◈ ${esc(m.title.toUpperCase())}</span>
+    <span class="win-status" style="color:${sc}">${sl}</span>
+    <button class="win-icon-btn" data-action="min" data-id="${m.id}">_</button>
+    <button class="win-icon-btn close" data-action="close" data-id="${m.id}">✕</button>
+  `;
+  makeDraggable(tb, win, m.id);
+  win.appendChild(tb);
+
+  if (!m.minimized) {
+    const body = document.createElement('div');
+    body.className = 'win-body';
+    body.style.border = `1px solid ${sc}`;
+
+    const pc = done ? 'linear-gradient(90deg,var(--green),#00ff44)' : 'linear-gradient(90deg,var(--accent),var(--gold))';
+    body.innerHTML = `<div class="prog-wrap"><div class="prog-fill" style="width:${pct}%;background:${pc};box-shadow:0 0 6px ${sc}"></div></div>`;
+
+    const list = document.createElement('div');
+    list.className = 'subtask-list';
+    if (!m.subtasks.length) {
+      list.innerHTML = `<div class="empty-subtasks">— sin objetivos —</div>`;
+    } else {
+      m.subtasks.forEach((s, i) => {
+        const row = document.createElement('div');
+        row.className = 'subtask-item' + (s.done ? ' done' : '');
+        row.innerHTML = `
+          <button class="subtask-check ${s.done?'checked':''}" data-action="toggle" data-mid="${m.id}" data-sid="${s.id}">${s.done?'✓':''}</button>
+          <span class="subtask-text ${s.done?'done':''}">${esc(s.text)}</span>
+          <span class="subtask-num">OBJ-${String(i+1).padStart(2,'0')}</span>
+          ${!done?`<button class="subtask-del" data-action="delsub" data-mid="${m.id}" data-sid="${s.id}">×</button>`:''}
+        `;
+        list.appendChild(row);
+      });
+    }
+    body.appendChild(list);
+
+    if (!done) {
+      const ar = document.createElement('div');
+      ar.className = 'add-row';
+      ar.innerHTML = `
+        <input class="subtask-input" id="sinput-${m.id}" placeholder="+ nuevo objetivo...">
+        <button class="btn btn-cyan" data-action="addsub" data-id="${m.id}">ADD</button>
+      `;
+      body.appendChild(ar);
+      ar.querySelector('input').addEventListener('keydown', e => { if(e.key==='Enter') addSubtask(m.id); });
+    }
+
+    if (allDone && !done) {
+      const cb = document.createElement('button');
+      cb.className = 'complete-btn';
+      cb.textContent = '▶ COMPLETAR MISIÓN';
+      cb.dataset.action = 'complete';
+      cb.dataset.id = m.id;
+      body.appendChild(cb);
+    }
+
+    win.appendChild(body);
+  }
+
+  win.addEventListener('mousedown', () => { win.style.zIndex = ++topZ; });
+  win.addEventListener('click', handleWinClick);
+  document.getElementById('desktop').appendChild(win);
+}
+
+function handleWinClick(e) {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const { action, id, mid, sid } = btn.dataset;
+  if (action === 'min')      toggleMin(id);
+  if (action === 'close')    closeMission(id);
+  if (action === 'complete') completeMission(id);
+  if (action === 'toggle')   toggleSubtask(mid, sid);
+  if (action === 'delsub')   delSubtask(mid, sid);
+  if (action === 'addsub')   addSubtask(id);
+}
+
+// ── Actions ────────────────────────────────────────────────
+function toggleMin(id) {
+  const m = missions.find(x=>x.id===id);
+  if (m) { m.minimized = !m.minimized; renderMission(m); }
+}
+function closeMission(id) {
+  missions = missions.filter(m=>m.id!==id);
+  dbRemove(id);
+  document.getElementById('win-'+id)?.remove();
+  updateStats();
+}
+function completeMission(id) {
+  const m = missions.find(x=>x.id===id);
+  if (!m) return;
+  m.completedAt = Date.now();
+  dbSave(m); renderMission(m);
+  addXP(XP_PER_MISSION, `+${XP_PER_MISSION} XP  🎖 MISIÓN COMPLETA`);
+  updateStats();
+}
+function addSubtask(mId) {
+  const inp = document.getElementById('sinput-'+mId);
+  if (!inp?.value.trim()) return;
+  const m = missions.find(x=>x.id===mId);
+  if (!m) return;
+  m.subtasks.push({ id: uid(), text: inp.value.trim(), done: false });
+  dbSave(m); renderMission(m);
+  setTimeout(() => document.getElementById('sinput-'+mId)?.focus(), 10);
+}
+function toggleSubtask(mId, sId) {
+  const m = missions.find(x=>x.id===mId);
+  const s = m?.subtasks.find(x=>x.id===sId);
+  if (!s) return;
+  const was = s.done; s.done = !s.done;
+  if (!was && s.done) addXP(XP_PER_SUB, `+${XP_PER_SUB} XP`);
+  dbSave(m); renderMission(m);
+}
+function delSubtask(mId, sId) {
+  const m = missions.find(x=>x.id===mId);
+  if (!m) return;
+  m.subtasks = m.subtasks.filter(s=>s.id!==sId);
+  dbSave(m); renderMission(m);
+}
+
+// ── Drag ───────────────────────────────────────────────────
+function makeDraggable(handle, win, mId) {
+  let drag=false, ox=0, oy=0;
+  const start = (cx, cy) => { drag=true; ox=cx-win.offsetLeft; oy=cy-win.offsetTop; document.body.style.userSelect='none'; };
+  const move  = (cx, cy) => { if(!drag) return; win.style.left=(cx-ox)+'px'; win.style.top=(cy-oy)+'px'; };
+  const end   = () => { drag=false; document.body.style.userSelect=''; };
+  handle.addEventListener('mousedown', e => { if(!e.target.closest('button,input')) start(e.clientX,e.clientY); });
+  handle.addEventListener('touchstart', e => { if(!e.target.closest('button,input')){ const t=e.touches[0]; start(t.clientX,t.clientY); } }, {passive:true});
+  document.addEventListener('mousemove', e => move(e.clientX,e.clientY));
+  document.addEventListener('touchmove', e => { const t=e.touches[0]; move(t.clientX,t.clientY); }, {passive:true});
+  document.addEventListener('mouseup', end);
+  document.addEventListener('touchend', end);
+}
+
+// ── Toolbar buttons ────────────────────────────────────────
+document.getElementById('btn-crear').onclick = () => {
+  const inp = document.getElementById('new-title');
+  const title = inp.value.trim();
+  if (!title) { inp.style.animation='shake 0.3s ease'; setTimeout(()=>inp.style.animation='',300); return; }
+  createMission(title); inp.value = '';
+};
+document.getElementById('new-title').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('btn-crear').click(); });
+document.getElementById('btn-ia').onclick = () => {
+  document.getElementById('ai-overlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('ai-textarea').focus(), 50);
+};
+document.getElementById('btn-cancel-ai').onclick = closeAI;
+document.getElementById('ai-overlay').onclick = e => { if(e.target.id==='ai-overlay') closeAI(); };
+document.getElementById('ai-textarea').addEventListener('keydown', e => { if(e.key==='Enter'&&e.ctrlKey) deployAI(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeAI(); });
+
+function closeAI() {
+  document.getElementById('ai-overlay').style.display = 'none';
+  document.getElementById('ai-error').textContent = '';
+  document.getElementById('ai-textarea').value = '';
+}
+
+document.getElementById('ai-deploy-btn').onclick = deployAI;
+async function deployAI() {
+  const task = document.getElementById('ai-textarea').value.trim();
+  if (!task) return;
+  const btn = document.getElementById('ai-deploy-btn');
+  btn.textContent = '⟳ ANALIZANDO...'; btn.disabled = true;
+  document.getElementById('ai-error').textContent = '';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514', max_tokens: 1000,
+        messages: [{ role:'user', content:`Desglosa la siguiente tarea en 4-7 subtareas concretas y accionables. Responde SOLO con JSON puro sin markdown:\n{"subtasks":["subtarea 1","subtarea 2",...]}\n\nTarea: ${task}` }]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content||[]).map(c=>c.text||'').join('');
+    const parsed = JSON.parse(text.replace(/```json|```/g,'').trim());
+    closeAI(); createMission(task, parsed.subtasks || []);
+  } catch {
+    document.getElementById('ai-error').textContent = 'Error al contactar la IA. Usa el modo manual.';
+  } finally { btn.textContent = '★ DESPLEGAR (Ctrl+↵)'; btn.disabled = false; }
+}
+</script>
+</body>
+</html>
